@@ -349,6 +349,40 @@ const dynamicFrameDocument = (index: number) =>
     versionLabel: `Dynamic iframe ${index}`,
   });
 
+const LegacyIframe = ({ id }: { id: string }) => {
+  const container = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    // React sanitizes javascript: URLs in JSX. Set the fixed legacy src before
+    // insertion and populate the initial document without navigating to srcdoc.
+    const frame = document.createElement("iframe");
+    frame.id = frame.name = frame.dataset.testid = id;
+    frame.title = `Legacy iframe ${id}`;
+    frame.className = "h-52 w-full border border-gray-300 bg-white";
+    frame.src = "javascript:false;";
+    container.current?.appendChild(frame);
+
+    const doc = frame.contentDocument;
+    if (doc) {
+      doc.body.innerHTML = `
+        <style>
+          body { font: 16px Arial, sans-serif; padding: 8px; }
+          input, button { display: block; margin: 8px 0; padding: 6px; font: inherit; }
+        </style>
+        <label for="${id}-input">Text in ${id}</label>
+        <input id="${id}-input" type="text" />
+        <button id="${id}-button" type="button">Click ${id}</button>
+      `;
+      const script = doc.createElement("script");
+      script.textContent = fixtureScript({ frameName: id, frameDepth: 1 });
+      doc.body.appendChild(script);
+    }
+    return () => frame.remove();
+  }, [id]);
+
+  return <div ref={container} />;
+};
+
 const nestedIframeDocument = buildNestedFrameDocument();
 const modalFlowDocument = buildModalFlowDocument();
 
@@ -378,6 +412,7 @@ export const TrafficAgentIframeFixturePage = () => {
   const [iframeVersion, setIframeVersion] = useState(1);
   const [existingIframeLoaded, setExistingIframeLoaded] = useState(false);
   const [nestedIframeLoaded, setNestedIframeLoaded] = useState(false);
+  const [showLegacySibling, setShowLegacySibling] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [crossOriginPresent, setCrossOriginPresent] = useState(true);
   const eventSequence = useRef(0);
@@ -635,6 +670,25 @@ export const TrafficAgentIframeFixturePage = () => {
               className="h-[620px] w-full border border-gray-300 bg-white"
               onLoad={() => setExistingIframeLoaded(true)}
             />
+          </section>
+
+          <section className="rounded border border-gray-300 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+            <h2 className="mb-3 text-lg font-semibold">Legacy Same-Origin Iframes</h2>
+            <p className="mb-3 text-sm">
+              The parent fills each <code>javascript:false;</code> iframe. Remove the second
+              frame and check that the first still logs interactions.
+            </p>
+            <button
+              type="button"
+              className="mb-3 rounded bg-blue-700 px-3 py-2 text-white"
+              onClick={() => setShowLegacySibling((visible) => !visible)}
+            >
+              {showLegacySibling ? "Remove" : "Restore"} second legacy iframe
+            </button>
+            <div className="grid gap-3 xl:grid-cols-2">
+              <LegacyIframe id="legacy-frame-1" />
+              {showLegacySibling && <LegacyIframe id="legacy-frame-2" />}
+            </div>
           </section>
 
           <section className="rounded border border-gray-300 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">

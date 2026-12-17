@@ -8,6 +8,7 @@ Covered controls and contexts:
 
 - Parent page: button, text input, select, debug log controls.
 - Initial same-origin iframe: button, link, text input, textarea, checkbox, radio group, select, file input, submit button.
+- Legacy same-origin siblings: `legacy-frame-1` and `legacy-frame-2` use `src="javascript:false;"`. The parent adds controls directly to each initial document.
 - Dynamic same-origin iframe: created by `Add dynamic iframe`, with button, input, select, file input, and a remove button.
 - Iframe reload/navigation: `Reload iframe` swaps the initial iframe between version 1 and version 2 content.
 - Already-instrumented iframe: sets `window.__trafficAgentIframeFixtureAlreadyLoaded = true` and uses unique control ids/action event ids.
@@ -28,3 +29,12 @@ Expected debug log behavior:
 - Each event includes timestamp, frame name, frame depth, action type, target tag, stable id/name/text, and safe values.
 - File inputs log only the number of selected files, never file content.
 - Cross-origin DOM access is skipped and logged without breaking parent or same-origin controls.
+
+### Legacy iframe replay check (#7014)
+
+1. Enable Traffic Agent with Session Replay and reload the fixture in Chrome.
+2. Type in both legacy frames. Wait at least six seconds to cover delayed agent initialization.
+3. Remove the second frame, click the first frame's button and the parent button, then restore the second frame and click its button.
+4. Check the debug log for the corresponding frame names. With a compatible agent, verify separately in DevTools that both siblings use the parent replay worker without repeated worker startup errors. Confirm both frames' actions in replay.
+
+The debug log reports DOM interactions independently of Traffic Agent. Chrome 157 can fail to start a dedicated Blob Worker in these initial documents even when the same worker starts in the parent and the existing srcdoc frame.
