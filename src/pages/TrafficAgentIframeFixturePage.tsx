@@ -383,6 +383,63 @@ const LegacyIframe = ({ id }: { id: string }) => {
   return <div ref={container} />;
 };
 
+const blankVariants = {
+  "blank-void-frame": "javascript:void(0)",
+  "blank-fragment-frame": "about:blank#modal",
+} as const;
+
+type BlankVariant = keyof typeof blankVariants;
+
+const BlankIframe = ({ id }: { id: BlankVariant }) => {
+  const container = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const frame = document.createElement("iframe");
+    frame.id = frame.name = frame.dataset.testid = id;
+    frame.title = blankVariants[id];
+    frame.className = "h-52 w-full border border-gray-300 bg-white";
+
+    const populate = () => {
+      const doc = frame.contentDocument;
+      if (!doc?.body || doc.getElementById(id + "-notes")) return;
+
+      // Keep the inherited origin. document.write would change the document URL.
+      doc.body.innerHTML = `
+        <style>
+          body { font: 16px Arial, sans-serif; padding: 8px; }
+          label { display: block; margin-bottom: 12px; }
+          input, select, button { padding: 6px; font: inherit; }
+        </style>
+        <label>Notes <input id="${id}-notes" type="text" /></label>
+        <label>Priority
+          <select id="${id}-priority"><option>Normal</option><option>High</option></select>
+        </label>
+        <button id="${id}-save" type="button">Save notes</button>
+        <output></output>
+      `;
+      const output = doc.querySelector("output");
+      doc.querySelector("button")?.addEventListener("click", () => {
+        if (output) output.value = "Saved";
+      });
+      const script = doc.createElement("script");
+      script.textContent = fixtureScript({ frameName: id, frameDepth: 1 });
+      doc.body.appendChild(script);
+    };
+
+    // A fragment may load a new document. void(0) keeps the initial one.
+    frame.src = blankVariants[id];
+    frame.addEventListener("load", populate);
+    container.current?.appendChild(frame);
+    populate();
+    return () => {
+      frame.removeEventListener("load", populate);
+      frame.remove();
+    };
+  }, [id]);
+
+  return <div ref={container} />;
+};
+
 const nestedIframeDocument = buildNestedFrameDocument();
 const modalFlowDocument = buildModalFlowDocument();
 
@@ -413,6 +470,7 @@ export const TrafficAgentIframeFixturePage = () => {
   const [existingIframeLoaded, setExistingIframeLoaded] = useState(false);
   const [nestedIframeLoaded, setNestedIframeLoaded] = useState(false);
   const [showLegacySibling, setShowLegacySibling] = useState(true);
+  const [blankFrame, setBlankFrame] = useState<BlankVariant | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [crossOriginPresent, setCrossOriginPresent] = useState(true);
   const eventSequence = useRef(0);
@@ -689,6 +747,26 @@ export const TrafficAgentIframeFixturePage = () => {
               <LegacyIframe id="legacy-frame-1" />
               {showLegacySibling && <LegacyIframe id="legacy-frame-2" />}
             </div>
+          </section>
+
+          <section className="rounded border border-gray-300 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+            <h2 className="mb-3 text-lg font-semibold">Blank Iframe Variants</h2>
+            <p className="mb-3 text-sm">
+              Open one frame at a time. The parent adds the controls directly to the DOM.
+            </p>
+            <div className="mb-3 flex flex-wrap gap-3">
+              {(Object.keys(blankVariants) as BlankVariant[]).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="rounded bg-blue-700 px-3 py-2 text-white"
+                  onClick={() => setBlankFrame(blankFrame === id ? null : id)}
+                >
+                  {blankFrame === id ? "Close" : "Open"} {blankVariants[id]}
+                </button>
+              ))}
+            </div>
+            {blankFrame && <BlankIframe id={blankFrame} />}
           </section>
 
           <section className="rounded border border-gray-300 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
