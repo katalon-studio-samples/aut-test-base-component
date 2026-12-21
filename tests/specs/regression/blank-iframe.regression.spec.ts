@@ -8,17 +8,25 @@ test('blank iframe variants report notes and priority without replacing the docu
     ['blank-fragment-frame', 'about:blank#modal', 'about:blank#modal'],
   ]) {
     await page.getByRole('button', { name: 'Open ' + src }).click();
+    await page.getByTestId('clear-debug-log').click();
     const frame = page.getByTestId(id);
     await expect(frame).toHaveAttribute('src', src);
-    const content = frame.contentFrame();
-    await content.getByLabel('Notes').fill('Test notes');
-    await content.getByLabel('Priority').selectOption('High');
-    await content.getByRole('button', { name: 'Save notes' }).click();
-    await expect(content.getByRole('status')).toHaveText('Saved');
-    expect(await frame.evaluate((el: HTMLIFrameElement) => el.contentDocument?.URL)).toBe(url);
+    // WebKit does not expose the initial javascript: document to frame locators.
+    const focus = (selector: string) => frame.evaluate((el: HTMLIFrameElement, target) => {
+      el.contentDocument?.querySelector<HTMLElement>(target)?.focus();
+    }, selector);
+    await expect.poll(() => frame.evaluate((el: HTMLIFrameElement) => el.contentDocument?.URL)).toBe(url);
+    await focus('input');
+    await page.keyboard.type('Test notes');
+    await focus('select');
+    await page.keyboard.press('h');
+    await focus('button');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => frame.evaluate((el: HTMLIFrameElement) =>
+      el.contentDocument?.querySelector('output')?.value)).toBe('Saved');
     await expect(log).toContainText(`input from ${id} depth 1`);
     await expect(log).toContainText(`change from ${id} depth 1`);
-    await expect(log).toContainText(`select#${id}-priority`);
+    await expect(log).toContainText('value: High');
     await expect(log).toContainText(`click from ${id} depth 1`);
   }
   await expect(page.getByTestId('blank-void-frame')).toHaveCount(0);
