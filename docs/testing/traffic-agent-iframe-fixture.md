@@ -38,3 +38,12 @@ Expected debug log behavior:
 4. Check the debug log for the corresponding frame names. With a compatible agent, verify separately in DevTools that both siblings use the parent replay worker without repeated worker startup errors. Confirm both frames' actions in replay.
 
 The debug log reports DOM interactions independently of Traffic Agent. Chrome 157 can fail to start a dedicated Blob Worker in these initial documents even when the same worker starts in the parent and the existing srcdoc frame.
+
+### Blank iframe handshake (KSR-12794)
+
+1. Open the fixture with the desired Traffic Agent environment and client code. Verify the parent can upload actions before testing the frames.
+2. Under **Blank Iframe Variants**, open **javascript:void(0)** (variant J). The parent populates the frame through the DOM without using `document.write` or `srcdoc`.
+3. Enter test notes, change **Priority** to High and click **Save notes**. Keep the frame open for at least ten seconds. Check the debug log for input, change and click events from `blank-void-frame` at depth 1.
+4. Open **about:blank#modal** to replace the first frame. Repeat the same steps for `blank-fragment-frame`, then close it.
+
+For each frame, check the browser console for a parent handshake timeout. In DevTools Network, verify action and config requests include the page origin in `X-Origin` and check for 401 responses and repeated config recovery requests. The Saved indicator and debug log confirm local interactions only.
